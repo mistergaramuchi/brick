@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="brick_widget_description">Track a Brick habit from your home screen.</string>
+    <string name="brick_widget_small_description">Track one Brick habit in a compact widget.</string>
+    <string name="brick_widget_medium_description">Track one Brick habit with weekly progress.</string>
+    <string name="brick_widget_large_description">Track one Brick habit with more detail.</string>
+</resources>

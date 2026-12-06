@@ -1,0 +1,90 @@
+{
+  "project_info": {
+    "project_number": "540381179937",
+    "project_id": "brick-c8c21",
+    "storage_bucket": "brick-c8c21.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:540381179937:android:b74b082ef8c0c373ceb360",
+        "android_client_info": {
+          "package_name": "com.almondapps.brick"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "540381179937-brbd3blvulfi32pu35l1eeiq7hiijphp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpmVqUj0hYpXUXoWd3BhAzP3Z86BJFDGM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "540381179937-brbd3blvulfi32pu35l1eeiq7hiijphp.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "540381179937-c8okq4teh4val3rv1mp3cl0aakvkc8nf.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.brick"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:540381179937:android:19a8b05a20608495ceb360",
+        "android_client_info": {
+          "package_name": "com.example.brick"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "540381179937-0s2afa1cog6cb3ja0agfgktkrvm1o1q3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.brick",
+            "certificate_hash": "702d638bc4ee256fa9db47e3d04a678e3810ec48"
+          }
+        },
+        {
+          "client_id": "540381179937-brbd3blvulfi32pu35l1eeiq7hiijphp.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpmVqUj0hYpXUXoWd3BhAzP3Z86BJFDGM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "540381179937-brbd3blvulfi32pu35l1eeiq7hiijphp.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "540381179937-c8okq4teh4val3rv1mp3cl0aakvkc8nf.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.brick"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

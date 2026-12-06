@@ -1,0 +1,120 @@
+# Miscellaneous
+*.class
+*.hprof
+hs_err_pid*
+replay_pid*
+*.crash
+*.ips
+*.log
+*.pyc
+*.swp
+*.tmp
+*~
+.DS_Store
+Thumbs.db
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# Editors and IDEs
+*.iml
+*.ipr
+*.iws
+.idea/
+.fleet/
+.project
+.settings/
+
+# VS Code settings may contain useful shared launch/tasks configuration, so
+# keep this opt-in like Flutter's standard template.
+# .vscode/
+
+# Flutter, Dart, and Pub generated files
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+.fvm/flutter_sdk/
+**/doc/api/
+**/ios/Flutter/.last_build_id
+/build/
+**/build/
+/coverage/
+lcov.info
+
+# Flutter symbolication and obfuscation outputs
+app.*.symbols
+app.*.map.json
+
+# Test and tooling outputs
+.test_coverage.dart
+test-results/
+screenshots/
+
+# Firebase emulator and CLI generated files
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+database-debug.log*
+pubsub-debug.log*
+ui-debug.log*
+.runtimeconfig.json
+
+# JavaScript tooling used by Firebase Functions
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+.yarn/cache/
+
+# Local credentials, signing material, and environment overrides
+.env
+.env.*
+!.env.example
+**/.secret.local
+service-account*.json
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+*.cer
+*.pfx
+
+# Android generated/local files
+**/.gradle/
+**/.kotlin/
+**/.cxx/
+**/captures/
+**/local.properties
+**/key.properties
+/android/app/debug/
+/android/app/profile/
+/android/app/release/
+*.apk
+*.aab
+*.apks
+
+# Apple generated/local files
+**/Pods/
+**/.symlinks/
+**/DerivedData/
+**/xcuserdata/
+*.xcuserstate
+*.xcarchive
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Keep application dependency locks and Firebase client configuration tracked:
+# pubspec.lock, Podfile.lock, google-services.json,
+# GoogleService-Info.plist, and lib/firebase_options.dart.

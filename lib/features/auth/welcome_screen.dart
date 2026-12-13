@@ -35,7 +35,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         return AlertDialog(
           title: const Text('Make a new local account?'),
           content: const Text(
-            'This will delete the local bricks, history, widgets, and settings on this phone. Connect with Google or Apple first if you want to save this data.',
+            'This will delete the local bricks, history, widgets, and settings '
+            'on this phone. To keep them, cancel and continue with your saved account.',
           ),
           actions: [
             TextButton(
@@ -236,7 +237,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        'Want to save this local data? Connect with Google or Apple before starting fresh.',
+                        'Continue with your saved account to keep your local bricks. '
+                        'Signing in with Google or Apple can replace them with the cloud account’s bricks.',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),

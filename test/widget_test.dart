@@ -114,7 +114,7 @@ void main() {
     await _tapText(tester, 'Make new local account');
     expect(find.text('Make a new local account?'), findsOneWidget);
     expect(
-      find.textContaining('Connect with Google or Apple first'),
+      find.textContaining('cancel and continue with your saved account'),
       findsOneWidget,
     );
 

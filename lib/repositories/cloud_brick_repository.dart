@@ -25,8 +25,12 @@ class FirestoreBrickCloudRepository implements BrickCloudRepository {
   @override
   Future<BrickSnapshot?> load(String userId) async {
     final userRef = _db.collection('users').doc(userId);
-    final userDoc = await userRef.get();
-    final dataDoc = await userRef.collection('data').doc('snapshot').get();
+    const options = GetOptions(source: Source.server);
+    final userDoc = await userRef.get(options);
+    final dataDoc = await userRef
+        .collection('data')
+        .doc('snapshot')
+        .get(options);
 
     if (!userDoc.exists && !dataDoc.exists) return null;
 

@@ -11,18 +11,19 @@ plugins {
 }
 
 val keystorePropertiesFile = rootProject.file("key.properties")
+val hasReleaseSigning = keystorePropertiesFile.isFile
 val keystoreProperties = Properties()
+val missingReleaseSigningMessage =
+    "Missing android/key.properties. A release build must use the Brick upload key."
 val isReleaseBuild = gradle.startParameter.taskNames.any {
     it.contains("Release", ignoreCase = true)
 }
 
 if (isReleaseBuild) {
-    require(keystorePropertiesFile.exists()) {
-        "Missing android/key.properties. A release build must use the Brick upload key."
-    }
+    require(hasReleaseSigning) { missingReleaseSigningMessage }
 }
 
-if (keystorePropertiesFile.exists()) {
+if (hasReleaseSigning) {
     FileInputStream(keystorePropertiesFile).use(keystoreProperties::load)
 }
 
@@ -48,7 +49,7 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (hasReleaseSigning) {
             create("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
@@ -60,8 +61,14 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(hasReleaseSigning) { missingReleaseSigningMessage }
     }
 }
 

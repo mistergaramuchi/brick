@@ -485,6 +485,91 @@ void main() {
     },
   );
 
+  test('failed provider cloud read preserves the local session', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final repo = LocalBrickRepository(preferences: prefs);
+    final now = DateTime(2026, 7, 1, 8);
+    await repo.saveProfile(
+      UserProfile(
+        id: 'local_1',
+        authProvider: AuthProvider.local,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await repo.saveHabits([_habit(id: 'habit_local', userId: 'local_1')]);
+    await repo.saveSettings(
+      const AppSettings(
+        onboardingComplete: true,
+        preferLocalSession: true,
+        showAuthOnLaunch: true,
+      ),
+    );
+    final cloud = _FakeCloudRepository()..failLoads = true;
+    final state = BrickState(
+      repository: repo,
+      cloudRepository: cloud,
+      authService: const _FakeAuthService(
+        signInUser: AuthenticatedUser(id: 'firebase_1'),
+      ),
+      nowProvider: () => now,
+    );
+    await state.load();
+
+    final result = await state.signInWithGoogle();
+
+    expect(result.status, AuthResultStatus.error);
+    expect(state.userProfile?.id, 'local_1');
+    expect(state.habits.single.id, 'habit_local');
+    expect(state.appSettings.preferLocalSession, true);
+    final persisted = await repo.load();
+    expect(persisted.userProfile?.id, 'local_1');
+    expect(persisted.habits.single.id, 'habit_local');
+    expect(persisted.appSettings.showAuthOnLaunch, true);
+    expect(cloud.saved, isNull);
+  });
+
+  test('offline startup keeps local edits from replacing cloud data', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final repo = LocalBrickRepository(preferences: prefs);
+    final now = DateTime(2026, 7, 1, 8);
+    const authUser = AuthenticatedUser(id: 'firebase_1');
+    await repo.saveProfile(
+      UserProfile(
+        id: authUser.id,
+        authProvider: AuthProvider.google,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await repo.saveHabits([_habit(id: 'habit_cloud', userId: authUser.id)]);
+    final cloud = _FakeCloudRepository()..failLoads = true;
+    final state = BrickState(
+      repository: repo,
+      cloudRepository: cloud,
+      authService: const _FakeAuthService(
+        existingUser: authUser,
+        signInUser: authUser,
+      ),
+      nowProvider: () => now,
+    );
+
+    await state.load();
+    await state.updateDisplayName('Offline Builder');
+
+    expect(state.isLoaded, true);
+    expect(state.habits.single.id, 'habit_cloud');
+    expect((await repo.load()).userProfile?.displayName, 'Offline Builder');
+    expect(cloud.saved, isNull);
+
+    cloud.failLoads = false;
+    final retry = await state.signInWithGoogle();
+
+    expect(retry.status, AuthResultStatus.success);
+    expect(cloud.saved?.habits.single.id, 'habit_cloud');
+    expect(cloud.saved?.userProfile?.displayName, 'Offline Builder');
+  });
+
   test(
     'sign out returns to explicit auth choice without deleting local data',
     () async {
@@ -917,12 +1002,13 @@ HabitCompletion _completion(String habitId, String userId, DateTime date) {
 }
 
 class _FakeAuthService implements BrickAuthService {
-  const _FakeAuthService({this.signInUser});
+  const _FakeAuthService({this.existingUser, this.signInUser});
 
+  final AuthenticatedUser? existingUser;
   final AuthenticatedUser? signInUser;
 
   @override
-  Future<AuthenticatedUser?> currentUser() async => null;
+  Future<AuthenticatedUser?> currentUser() async => existingUser;
 
   @override
   Future<AuthResult> signInWithGoogle() async {
@@ -1066,10 +1152,14 @@ class _FakeCloudRepository implements BrickCloudRepository {
     : snapshots = snapshots ?? const {};
 
   final Map<String, BrickSnapshot> snapshots;
+  bool failLoads = false;
   BrickSnapshot? saved;
 
   @override
-  Future<BrickSnapshot?> load(String userId) async => snapshots[userId];
+  Future<BrickSnapshot?> load(String userId) async {
+    if (failLoads) throw StateError('Cloud read failed');
+    return snapshots[userId];
+  }
 
   @override
   Future<void> save(BrickSnapshot snapshot) async {

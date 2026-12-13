@@ -65,6 +65,8 @@ class BrickState extends ChangeNotifier {
   List<SupportPurchase> _supportPurchases = [];
   List<StreakRestore> _streakRestores = [];
   String? _pendingMilestoneHabitId;
+  Object? _cloudReadRequest;
+  String? _cloudWriteUserId;
 
   bool get isLoaded => _isLoaded;
   UserProfile? get userProfile => _userProfile;
@@ -197,7 +199,7 @@ class BrickState extends ChangeNotifier {
       } catch (_) {
         authUser = null;
       }
-      if (authUser != null) {
+      if (authUser != null && !_appSettings.preferLocalSession) {
         await _adoptAuthenticatedUser(authUser);
       }
     }
@@ -254,6 +256,7 @@ class BrickState extends ChangeNotifier {
         // Local entry should still work if the platform auth sign-out fails.
       }
     }
+    _clearCloudAccess();
 
     if (wasCloudProfile || _userProfile == null) {
       _userProfile = _createLocalProfile();
@@ -315,33 +318,23 @@ class BrickState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<AuthResult> signInWithGoogle() async {
-    final result = await _authService.signInWithGoogle();
-    final user = result.user;
-    if (result.status == AuthResultStatus.success && user != null) {
-      _appSettings = _appSettings.copyWith(
-        preferLocalSession: false,
-        showAuthOnLaunch: false,
-      );
-      await _repository.saveSettings(_appSettings);
-      await _adoptAuthenticatedUser(user);
-      notifyListeners();
-    }
-    return result;
-  }
+  Future<AuthResult> signInWithGoogle() =>
+      _signIn(_authService.signInWithGoogle);
 
-  Future<AuthResult> signInWithApple() async {
-    final result = await _authService.signInWithApple();
+  Future<AuthResult> signInWithApple() => _signIn(_authService.signInWithApple);
+
+  Future<AuthResult> _signIn(Future<AuthResult> Function() authenticate) async {
+    final result = await authenticate();
     final user = result.user;
-    if (result.status == AuthResultStatus.success && user != null) {
-      _appSettings = _appSettings.copyWith(
-        preferLocalSession: false,
-        showAuthOnLaunch: false,
-      );
-      await _repository.saveSettings(_appSettings);
-      await _adoptAuthenticatedUser(user);
-      notifyListeners();
+    if (result.status != AuthResultStatus.success || user == null) {
+      return result;
     }
+    if (!await _adoptAuthenticatedUser(user)) {
+      return const AuthResult.error(
+        'Could not load your Brick account. Check your connection and try again.',
+      );
+    }
+    notifyListeners();
     return result;
   }
 
@@ -354,6 +347,7 @@ class BrickState extends ChangeNotifier {
     if (wasCloudProfile) {
       await _authService.signOut();
     }
+    _clearCloudAccess();
     final localId = wasCloudProfile
         ? 'local_${now.microsecondsSinceEpoch}'
         : current.id;
@@ -386,6 +380,7 @@ class BrickState extends ChangeNotifier {
         // Starting fresh should still work if platform auth sign-out fails.
       }
     }
+    _clearCloudAccess();
     _userProfile = _createLocalProfile();
     _appSettings = const AppSettings(preferLocalSession: true);
     _habits = [];
@@ -1109,11 +1104,21 @@ class BrickState extends ChangeNotifier {
     }
   }
 
-  Future<void> _adoptAuthenticatedUser(AuthenticatedUser authUser) async {
+  Future<bool> _adoptAuthenticatedUser(AuthenticatedUser authUser) async {
+    final request = Object();
+    _cloudReadRequest = request;
+    _cloudWriteUserId = null;
+    final BrickSnapshot? cloudSnapshot;
+    try {
+      cloudSnapshot = await _cloudRepository.load(authUser.id);
+    } catch (_) {
+      // Keep the local session and wait for a successful read before syncing.
+      return false;
+    }
+    if (!identical(_cloudReadRequest, request)) return false;
+
     final now = _nowProvider();
     final current = _userProfile ?? _createLocalProfile();
-    final localCompletions = [..._completions];
-    final cloudSnapshot = await _loadCloudSnapshot(authUser.id);
     final authDisplayName = _normalizedDisplayName(authUser.displayName);
 
     if (cloudSnapshot != null) {
@@ -1143,18 +1148,13 @@ class BrickState extends ChangeNotifier {
       _habits = cloudSnapshot.habits;
       _completions = _mergeCompletions(
         cloudSnapshot.completions,
-        localCompletions,
+        _completions,
         _habits,
       );
       _widgetConfigs = cloudSnapshot.widgetConfigs;
       _supportPurchases = cloudSnapshot.supportPurchases;
       _streakRestores = cloudSnapshot.streakRestores;
-      _migrateOwnedRecords(authUser.id);
-      await _saveOwnedRecords();
-      return;
-    }
-
-    if (current.authProvider == authUser.provider &&
+    } else if (current.authProvider == authUser.provider &&
         current.id == authUser.id) {
       final currentDisplayName = _normalizedDisplayName(current.displayName);
       _userProfile = current.copyWith(
@@ -1168,36 +1168,33 @@ class BrickState extends ChangeNotifier {
         preferLocalSession: false,
         showAuthOnLaunch: false,
       );
-      _migrateOwnedRecords(authUser.id);
-      await _saveOwnedRecords();
-      return;
+    } else {
+      _userProfile = UserProfile(
+        id: authUser.id,
+        displayName: authDisplayName,
+        email: authUser.email,
+        photoUrl: authUser.photoUrl,
+        authProvider: authUser.provider,
+        profileIconKey: current.profileIconKey,
+        createdAt: now,
+        updatedAt: now,
+      );
+      _appSettings = const AppSettings(preferLocalSession: false);
+      _habits = [];
+      _completions = [];
+      _widgetConfigs = [];
+      _supportPurchases = [];
+      _streakRestores = [];
     }
-
-    _userProfile = UserProfile(
-      id: authUser.id,
-      displayName: authDisplayName,
-      email: authUser.email,
-      photoUrl: authUser.photoUrl,
-      authProvider: authUser.provider,
-      profileIconKey: current.profileIconKey,
-      createdAt: now,
-      updatedAt: now,
-    );
-    _appSettings = const AppSettings(preferLocalSession: false);
-    _habits = [];
-    _completions = [];
-    _widgetConfigs = [];
-    _supportPurchases = [];
-    _streakRestores = [];
+    _migrateOwnedRecords(authUser.id);
+    _cloudWriteUserId = authUser.id;
     await _saveOwnedRecords();
+    return true;
   }
 
-  Future<BrickSnapshot?> _loadCloudSnapshot(String userId) async {
-    try {
-      return await _cloudRepository.load(userId);
-    } catch (_) {
-      return null;
-    }
+  void _clearCloudAccess() {
+    _cloudReadRequest = null;
+    _cloudWriteUserId = null;
   }
 
   void _migrateOwnedRecords(String userId) {
@@ -1250,7 +1247,9 @@ class BrickState extends ChangeNotifier {
 
   Future<void> _saveCloudIfAuthenticated() async {
     final user = _userProfile;
-    if (user == null || !isCloudConnected) return;
+    if (user == null || !isCloudConnected || user.id != _cloudWriteUserId) {
+      return;
+    }
     try {
       await _cloudRepository.save(
         BrickSnapshot(

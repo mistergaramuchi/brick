@@ -1,0 +1,66 @@
+name: Brick signed AAB
+on:
+  workflow_dispatch:
+    inputs:
+      highest_code:
+        description: 'Highest version code in Play Console (the build adds 1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brick-play
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    if: github.repository == 'mistergaramuchi/brick' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: brick-play
+    timeout-minutes: 45
+    steps:
+      - name: Check signing setup
+        env:
+          READY: ${{ secrets.BRICK_KEYSTORE_BASE64 != '' && secrets.BRICK_KEY_ALIAS != '' && secrets.BRICK_STORE_PASSWORD != '' && secrets.BRICK_KEY_PASSWORD != '' && secrets.BRICK_DOWNLOAD_PASSWORD != '' }}
+        run: |
+          if [[ "$READY" != true ]]; then
+            echo "::error::Missing brick-play secrets. Follow docs/android-release.md before running again."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: codex/brick-release-readiness
+          persist-credentials: false
+      - name: Validate version, install pinned tools and run tests
+        env:
+          HIGHEST_CODE: ${{ inputs.highest_code }}
+        run: bash .github/scripts/prepare-android.sh
+      - name: Sign and verify the Play bundle
+        env:
+          BRICK_KEYSTORE_BASE64: ${{ secrets.BRICK_KEYSTORE_BASE64 }}
+          BRICK_KEY_ALIAS: ${{ secrets.BRICK_KEY_ALIAS }}
+          BRICK_STORE_PASSWORD: ${{ secrets.BRICK_STORE_PASSWORD }}
+          BRICK_KEY_PASSWORD: ${{ secrets.BRICK_KEY_PASSWORD }}
+          BRICK_UPLOAD_SHA256: ${{ vars.BRICK_UPLOAD_SHA256 }}
+        run: python3 .github/scripts/sign-android.py
+      - name: Encrypt the signed AAB
+        id: package
+        env:
+          BRICK_DOWNLOAD_PASSWORD: ${{ secrets.BRICK_DOWNLOAD_PASSWORD }}
+        run: bash .github/scripts/package-android.sh
+      - name: Upload the encrypted ZIP
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.package.outputs.archive }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 3
+      - name: Add download to summary
+        env:
+          URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          echo "[Download the encrypted Brick AAB]($URL) · Available for 3 days." >> "$GITHUB_STEP_SUMMARY"
+          echo "Extract with your download password. No Play upload was performed." >> "$GITHUB_STEP_SUMMARY"
